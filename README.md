@@ -57,7 +57,7 @@ sudo apt install ros-jazzy-ros-gz ros-jazzy-gz-ros2-control ros-jazzy-ros2-contr
 
 mkdir -p ~/widowx_ws/src && cd ~/widowx_ws/src
 git clone -b jazzy https://github.com/Interbotix/interbotix_ros_manipulators.git
-git clone https://github.com/Vaibhav-Yande/widowx_gz_sim.git
+git clone https://github.com/Vaibhav-Yande/widowx-warehouse-sorter.git widowx_gz_sim
 
 cd ~/widowx_ws
 source /opt/ros/jazzy/setup.bash
@@ -144,6 +144,19 @@ widowx_gz_sim/
 
 - Gazebo reports a `mimic constraint` error for `right_finger` at startup. The physics engine doesn't support that link between the fingers; the attach joint holds the object instead.
 - The belt is one plain colour, so you see the objects travel but not the belt surface.
+
+## Future goals
+
+- [ ] **Working safety system:** make the emergency stop buttons and gate switch actually stop the arms and belt, and add a light curtain at the belt entrance.
+- [ ] **AI object detection:** replace colour filtering with a trained model that recognises real waste such as bottles, cans and paper.
+- [ ] **More realistic objects:** varied shapes, sizes and weights, including objects that touch or overlap.
+- [ ] **Friction-based grasping:** hold objects with the gripper alone, without the simulated attach joint.
+- [ ] **Motion planning with MoveIt 2:** plan paths that avoid collisions instead of using set poses.
+- [ ] **Shared work between arms:** let a free arm pick an object that another arm missed.
+- [ ] **Faster belt:** sort reliably above the current 6 cm/s limit.
+- [ ] **Endless sorting:** keep feeding new objects without restarting the simulation.
+- [ ] **Live dashboard:** show sorted counts, misses and arm status.
+- [ ] **Real robot test:** run the sorter on physical WidowX 250s arms.
 
 ## Credits
 
