@@ -1,0 +1,123 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="wx250s">
+  <xacro:arg name="robot_name" default="arm1"/>
+  <xacro:arg name="x_pos" default="0.0"/>
+  <xacro:arg name="y_pos" default="0.0"/>
+  <xacro:arg name="z_pos" default="0.0"/>
+  <xacro:arg name="controllers_file" default=""/>
+  <!-- comma-separated objects this arm can attach, e.g. plastic_1,plastic_4; empty: the single default one -->
+  <xacro:arg name="objects" default=""/>
+
+  <xacro:include filename="$(find interbotix_xsarm_descriptions)/urdf/wx250s.urdf.xacro"/>
+
+  <link name="world"/>
+  <joint name="$(arg robot_name)_world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="$(arg robot_name)/base_link"/>
+    <origin xyz="$(arg x_pos) $(arg y_pos) $(arg z_pos)" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Wrist-mounted RGB-D Depth Camera (eye-in-hand) -->
+  <link name="$(arg robot_name)/wrist_camera_link">
+    <visual>
+      <geometry><box size="0.02 0.05 0.02"/></geometry>
+      <material name="cam_black">
+        <color rgba="0.1 0.1 0.1 1.0"/>
+      </material>
+    </visual>
+    <inertial>
+      <mass value="0.02"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/>
+    </inertial>
+  </link>
+
+  <joint name="$(arg robot_name)_wrist_camera_joint" type="fixed">
+    <parent link="$(arg robot_name)/gripper_link"/>
+    <child link="$(arg robot_name)/wrist_camera_link"/>
+    <origin xyz="0.02 0.0 0.045" rpy="0 0.35 0"/>
+  </joint>
+
+  <gazebo reference="$(arg robot_name)/wrist_camera_link">
+    <sensor name="$(arg robot_name)_wrist_rgbd" type="rgbd_camera">
+      <always_on>1</always_on>
+      <update_rate>5</update_rate>
+      <topic>$(arg robot_name)/wrist_cam</topic>
+      <camera>
+        <horizontal_fov>1.2</horizontal_fov>
+        <image>
+          <width>320</width>
+          <height>240</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.03</near>
+          <far>2.0</far>
+        </clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <ros2_control name="$(arg robot_name)_GazeboSystem" type="system">
+    <hardware>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+    <joint name="waist"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="shoulder"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="elbow"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="forearm_roll"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="wrist_angle"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="wrist_rotate"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="left_finger"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+  </ros2_control>
+
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(arg controllers_file)</parameters>
+      <ros>
+        <namespace>$(arg robot_name)</namespace>
+      </ros>
+    </plugin>
+  </gazebo>
+
+  <!-- High-friction gripper finger pads for reliable Gazebo grasping -->
+  <gazebo reference="$(arg robot_name)/left_finger_link">
+    <mu1>2.5</mu1>
+    <mu2>2.5</mu2>
+    <kp>1000000.0</kp>
+    <kd>100.0</kd>
+  </gazebo>
+  <gazebo reference="$(arg robot_name)/right_finger_link">
+    <mu1>2.5</mu1>
+    <mu2>2.5</mu2>
+    <kp>1000000.0</kp>
+    <kd>100.0</kd>
+  </gazebo>
+
+  <!-- Grasp weld: each arm can rigidly attach its own trash object to its gripper.
+       NOTE: this system attaches as soon as it finds the child model, so
+       sim_3_widowx.launch.py publishes a detach right after each arm is spawned. -->
+  <xacro:macro name="grasp_joint" params="obj">
+    <gazebo>
+      <plugin filename="gz-sim-detachable-joint-system" name="gz::sim::systems::DetachableJoint">
+        <parent_link>$(arg robot_name)/gripper_link</parent_link>
+        <child_model>trash_${obj}</child_model>
+        <child_link>link</child_link>
+        <attach_topic>/$(arg robot_name)/attach_${obj}</attach_topic>
+        <detach_topic>/$(arg robot_name)/detach_${obj}</detach_topic>
+      </plugin>
+    </gazebo>
+  </xacro:macro>
+  <xacro:macro name="grasp_joints" params="objs">
+    <xacro:if value="${len(objs) > 0}">
+      <xacro:grasp_joint obj="${objs[0]}"/>
+      <xacro:grasp_joints objs="${objs[1:]}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:property name="default_object" value="${dict(arm1='plastic', arm2='metal', arm3='paper')}"/>
+  <xacro:if value="${'$(arg objects)' == ''}">
+    <xacro:if value="${'$(arg robot_name)' in default_object}"><xacro:grasp_joint obj="${default_object['$(arg robot_name)']}"/></xacro:if>
+  </xacro:if>
+  <xacro:unless value="${'$(arg objects)' == ''}">
+    <xacro:grasp_joints objs="${'$(arg objects)'.split(',')}"/>
+  </xacro:unless>
+</robot>
